@@ -618,6 +618,8 @@ input:focus, textarea:focus, .input:focus, .field:focus {
 .mentor-status { margin-top: 14px; line-height: 1.5; color: var(--muted); }
 /* the video is the main thing: full width of the card, larger on every screen */
 .mentor-now .mentor-video { aspect-ratio: 16 / 9; border-radius: 20px; }
+/* phones: a little taller, so the whole player and its controls show */
+@media (max-width: 600px) { .mentor-now .mentor-video { aspect-ratio: 4 / 3; } }
 .mentor-now > .eyebrow { margin-bottom: 10px; }
 .mentor-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
 .check-btn {

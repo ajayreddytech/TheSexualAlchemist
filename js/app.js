@@ -1007,8 +1007,9 @@ async function saveReflection() {
 //   watched:  "Done Watching" was pressed for that video (date), or null when unticked
 //   homework: "Done Homework" was pressed for that video (date), or null when unticked
 //   done:     the video is finished: both checks are ticked (date)
-// Any video can be opened at any time. The Day counter follows the first video not yet done,
-// so the next day only unlocks when the current one has both checks.
+// Only the videos already done and the current day's video are open. The Day counter follows the first
+// video not yet done, so the next day unlocks only when the current one has both checks, one day at a time.
+// When both checks are ticked, the screen moves to the next video on its own.
 const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M10 8.5v7l5.5-3.5z"/></svg>';
 const ICON_LIST = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>';
 
@@ -1023,9 +1024,10 @@ function mentorProgress() {
   return { done, watched, homework, total, completed, frontier, finished: frontier >= total };
 }
 
-// The video on screen: the one tapped in the roadmap, or the current day's video
+// The video on screen: the one tapped in the roadmap, or the current day's video.
+// Never past the current day, so a locked video cannot be shown.
 function mentorCurrent(p) {
-  return Math.min(state.mentorPick ?? p.frontier, p.total - 1);
+  return Math.min(state.mentorPick ?? p.frontier, p.frontier, p.total - 1);
 }
 
 // The week a video belongs to: its indexes in the course, and its position (1-based) inside that week
@@ -1079,11 +1081,14 @@ function viewMentor() {
       <ol class="road-list">${idxs.map((i) => {
         const isD = !!done[String(i)];
         const isToday = !finished && i === frontier && !isD;
-        const cls = `${isD ? "done" : isToday ? "now" : "ahead"}${i === cur ? " picked" : ""}`;
-        const tag = isD ? "✓ Done" : isToday ? "Today" : "Ahead";
+        const isLocked = !isD && !isToday && i > frontier;
+        const cls = `${isD ? "done" : isToday ? "now" : isLocked ? "locked" : "ahead"}${i === cur ? " picked" : ""}`;
+        const tag = isD ? "✓ Done" : isToday ? "Today" : isLocked ? "Locked" : "Ahead";
         const wOn = isD || !!watched[String(i)];
         const hOn = isD || !!homework[String(i)];
-        return `<li class="${cls}" data-act="mentor-pick" data-i="${i}"><span class="road-name">${i + 1}. ${esc(MENTOR_VIDEOS[i].title || `Video ${i + 1}`)}</span><span class="road-marks"><span class="mark watch${wOn ? " on" : ""}">${wOn ? "✓ " : ""}Watched</span><span class="mark homework${hOn ? " on" : ""}">${hOn ? "✓ " : ""}Homework</span><span class="road-tag">${tag}</span></span></li>`;
+        // Locked videos have no tap action: they cannot be opened until their day comes
+        const act = isLocked ? "" : ` data-act="mentor-pick" data-i="${i}"`;
+        return `<li class="${cls}"${act}><span class="road-name">${i + 1}. ${esc(MENTOR_VIDEOS[i].title || `Video ${i + 1}`)}</span><span class="road-marks"><span class="mark watch${wOn ? " on" : ""}">${wOn ? "✓ " : ""}Watched</span><span class="mark homework${hOn ? " on" : ""}">${hOn ? "✓ " : ""}Homework</span><span class="road-tag">${tag}</span></span></li>`;
       }).join("")}</ol>
     </details>`;
   }).join("");
@@ -1126,7 +1131,10 @@ function toggleMentor(kind) {
   // null (not delete) so the merge write clears the tick
   const patch = { [kind]: { [k]: (kind === "watched" ? newW : newH) ? stamp : null } };
   const both = newW && newH;
-  if (both) patch.done = { [k]: stamp };
+  if (both) {
+    patch.done = { [k]: stamp };
+    state.mentorPick = null;            // move the screen on to the next day's video
+  }
   mentorSave(patch, both ? "Video Done." : null);
 }
 
