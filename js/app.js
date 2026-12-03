@@ -8,6 +8,7 @@ import {
   doc, setDoc, deleteDoc, collection, onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
+import { MENTOR_VIDEOS, driveEmbedUrl } from "./mentor-videos.js";
 
 /* ---------- setup ---------- */
 // Auth state is kept in IndexedDB (not localStorage, not sessionStorage).
@@ -115,6 +116,9 @@ onAuthStateChanged(auth, (user) => {
     state.unsubReflection?.();
     state.unsubReflection = null;
     state.reflection = null;
+    state.unsubMentor?.();
+    state.unsubMentor = null;
+    state.mentor = null;
     state.days = new Map();
   }
   render();
@@ -126,6 +130,12 @@ function subscribe(uid) {
     doc(db, "users", uid, "profile", "reflection"),
     (snap) => { state.reflection = snap.data() || null; if (!(state.tab === "why" && state.editingWhy)) render(); },
     (err) => toast("Could not load your why: " + friendly(err))
+  );
+  state.unsubMentor?.();
+  state.unsubMentor = onSnapshot(
+    doc(db, "users", uid, "profile", "mentor"),
+    (snap) => { state.mentor = snap.data() || null; render(); },
+    (err) => toast("Could not load your mentor progress: " + friendly(err))
   );
   state.unsub?.();
   state.unsub = onSnapshot(
@@ -992,6 +1002,150 @@ async function saveReflection() {
   }
 }
 
+/* ---------- mentor: the course, any video can be opened, the day counter follows the order ---------- */
+// Saved at users/{uid}/profile/mentor. Each map is keyed by video index ("0", "1", ...):
+//   watched:  "Done Watching" was pressed for that video (date), or null when unticked
+//   homework: "Done Homework" was pressed for that video (date), or null when unticked
+//   done:     the video is finished: both checks are ticked (date)
+// Any video can be opened at any time. The Day counter follows the first video not yet done,
+// so the next day only unlocks when the current one has both checks.
+const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M10 8.5v7l5.5-3.5z"/></svg>';
+const ICON_LIST = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>';
+
+function mentorProgress() {
+  const done = state.mentor?.done || {};
+  const watched = state.mentor?.watched || {};
+  const homework = state.mentor?.homework || {};
+  const total = MENTOR_VIDEOS.length;
+  const completed = MENTOR_VIDEOS.reduce((n, _, i) => n + (done[String(i)] ? 1 : 0), 0);
+  let frontier = 0;                       // the current day's video: first one not yet done
+  while (frontier < total && done[String(frontier)]) frontier++;
+  return { done, watched, homework, total, completed, frontier, finished: frontier >= total };
+}
+
+// The video on screen: the one tapped in the roadmap, or the current day's video
+function mentorCurrent(p) {
+  return Math.min(state.mentorPick ?? p.frontier, p.total - 1);
+}
+
+// The week a video belongs to: its indexes in the course, and its position (1-based) inside that week
+function mentorWeekOf(i) {
+  const name = MENTOR_VIDEOS[i].week || "Course";
+  const idxs = MENTOR_VIDEOS.reduce((a, x, j) => ((x.week || "Course") === name ? (a.push(j), a) : a), []);
+  return { name, idxs, pos: idxs.indexOf(i) + 1 };
+}
+
+function viewMentor() {
+  const p = mentorProgress();
+  const { done, watched, homework, completed, total, frontier, finished } = p;
+  state.mentorOpen ??= new Set();   // which week dropdowns are open (kept across redraws)
+  if (!total) {
+    return `<section class="card"><div class="sec-head"><span class="sec-icon">${ICON_PLAY}</span><h3>Mentor</h3></div><p class="sub">Your mentor course is being prepared. One video will appear here each day.</p></section>`;
+  }
+
+  // Top card follows the current day's week: "Day N of Week N", and how many of that week's videos are done
+  const dayVideo = mentorWeekOf(Math.min(frontier, total - 1));
+  const weekDone = dayVideo.idxs.filter((i) => done[String(i)]).length;
+  const weekShort = dayVideo.name.split(" - ")[0];
+  const cur = mentorCurrent(p);
+  const v = MENTOR_VIDEOS[cur];
+  const curWeek = mentorWeekOf(cur);
+  const title = v.title || `Video ${cur + 1}`;
+  const embed = driveEmbedUrl(v.url);
+  const k = String(cur);
+  const isDone = !!done[k];
+  const w = !!watched[k], h = !!homework[k];
+  // Both checks always show; once the video is done they are locked on
+  const controls = `
+    <div class="mentor-checks">
+      <button type="button" class="check-btn watch${w ? " on" : ""}" data-act="mentor-watch" aria-pressed="${w}"${isDone ? " disabled" : ""}>${w ? "✓ " : ""}Done Watching</button>
+      <button type="button" class="check-btn homework${h ? " on" : ""}" data-act="mentor-homework" aria-pressed="${h}"${isDone ? " disabled" : ""}>${h ? "✓ " : ""}Done Homework</button>
+    </div>`;
+
+  // Roadmap: one dropdown per week, collapsed unless you open it. Tap any video to open it.
+  const weeks = new Map();
+  MENTOR_VIDEOS.forEach((x, i) => {
+    const wk = x.week || "Course";
+    if (!weeks.has(wk)) weeks.set(wk, []);
+    weeks.get(wk).push(i);
+  });
+  const roadmap = [...weeks].map(([wk, idxs]) => {
+    const doneN = idxs.filter((i) => done[String(i)]).length;
+    const wpct = Math.round((doneN / idxs.length) * 100);
+    const open = state.mentorOpen.has(wk) ? " open" : "";
+    return `
+    <details class="road-week" data-week="${esc(wk)}"${open}>
+      <summary><span class="road-head"><span>${esc(wk)}</span><span class="road-tag">${doneN} of ${idxs.length} Done</span></span><span class="bar road-sum-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${idxs.length}" aria-valuenow="${doneN}" aria-label="${esc(wk)} progress"><i style="width:${wpct}%"></i></span></summary>
+      <ol class="road-list">${idxs.map((i) => {
+        const isD = !!done[String(i)];
+        const isToday = !finished && i === frontier && !isD;
+        const cls = `${isD ? "done" : isToday ? "now" : "ahead"}${i === cur ? " picked" : ""}`;
+        const tag = isD ? "✓ Done" : isToday ? "Today" : "Ahead";
+        const wOn = isD || !!watched[String(i)];
+        const hOn = isD || !!homework[String(i)];
+        return `<li class="${cls}" data-act="mentor-pick" data-i="${i}"><span class="road-name">${i + 1}. ${esc(MENTOR_VIDEOS[i].title || `Video ${i + 1}`)}</span><span class="road-marks"><span class="mark watch${wOn ? " on" : ""}">${wOn ? "✓ " : ""}Watched</span><span class="mark homework${hOn ? " on" : ""}">${hOn ? "✓ " : ""}Homework</span><span class="road-tag">${tag}</span></span></li>`;
+      }).join("")}</ol>
+    </details>`;
+  }).join("");
+
+  return `
+    <div class="mentor-layout">
+      <section class="card">
+        <p class="eyebrow">The Sexual Alchemist Course</p>
+        <h2 class="mentor-day">${finished ? "Course Complete" : `Day ${dayVideo.pos} of ${esc(weekShort)}`}</h2>
+        ${completed === 0 ? `<p class="mentor-welcome">Welcome to Day 1. Congratulations once again for investing in yourself.</p>` : ""}
+        <p class="sub">${weekDone} of ${dayVideo.idxs.length} Videos Done</p>
+      </section>
+      <section class="card mentor-now">
+        <p class="eyebrow">${esc(v.week || "Course")}</p>
+        <div class="sec-head"><span class="sec-icon">${ICON_PLAY}</span><h3>${curWeek.pos}. ${esc(title)}</h3></div>
+        ${embed
+          ? `<div class="mentor-video"><iframe src="${esc(embed)}" title="${esc(title)}" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>`
+          : `<p class="sub">This video's link is missing.</p>`}
+        ${controls}
+      </section>
+      <section class="card">
+        <div class="sec-head"><span class="sec-icon">${ICON_LIST}</span><h3>Roadmap</h3></div>
+        ${roadmap}
+        <button type="button" class="btn bad mentor-reset" data-act="mentor-reset">Reset My Progress</button>
+      </section>
+    </div>`;
+}
+
+// Ticks or unticks one of the two checks on the video on screen. Both ticked = the video is done.
+function toggleMentor(kind) {
+  const p = mentorProgress();
+  if (!p.total) return;
+  const cur = mentorCurrent(p);
+  const k = String(cur);
+  if (p.done[k]) return;                // a finished video stays finished
+  const w = !!p.watched[k], h = !!p.homework[k];
+  const newW = kind === "watched" ? !w : w;
+  const newH = kind === "homework" ? !h : h;
+  const stamp = todayKey();
+  // null (not delete) so the merge write clears the tick
+  const patch = { [kind]: { [k]: (kind === "watched" ? newW : newH) ? stamp : null } };
+  const both = newW && newH;
+  if (both) patch.done = { [k]: stamp };
+  mentorSave(patch, both ? "Video Done." : null);
+}
+
+function mentorSave(patch, msg) {
+  const ref = doc(db, "users", state.user.uid, "profile", "mentor");
+  return setDoc(ref, patch, { merge: true })
+    .then(() => msg && toast(msg))
+    .catch((err) => toast("Save failed: " + friendly(err)));
+}
+
+function resetMentor() {
+  if (!confirm("Reset your mentor progress? Day 1 goes back to the first video and every check is cleared. Your daily logs and My Why are not changed.")) return;
+  const ref = doc(db, "users", state.user.uid, "profile", "mentor");
+  state.mentorPick = null;
+  setDoc(ref, { done: {}, watched: {}, homework: {} })
+    .then(() => toast("Mentor progress reset. Back to Day 1."))
+    .catch((err) => toast("Reset failed: " + friendly(err)));
+}
+
 /* ---------- render ---------- */
 function render() {
   if (!state.user) return;
@@ -1000,11 +1154,18 @@ function render() {
   $("#greeting").textContent = first ? `Welcome, ${first}` : "Keep the fire lit";
   document.querySelectorAll("#tabbar button").forEach((b) => b.classList.toggle("active", b.dataset.tab === state.tab));
   // Insights and My Why: every word starts with a capital letter (display only; the saved text is unchanged)
-  v.classList.toggle("tc-view", state.tab === "insights" || state.tab === "why");
+  v.classList.toggle("tc-view", state.tab === "insights" || state.tab === "why" || state.tab === "mentor");
   if (state.tab === "why" && state.editingWhy && v.querySelector("#triggerRows")) return;
+  // Mentor: skip re-drawing when nothing changed, so a playing video is not reloaded by other data updates
+  if (state.tab === "mentor") {
+    const sig = JSON.stringify([state.mentor || null, todayKey(), state.mentorPick ?? null]);
+    if (sig === state.mentorSig && v.querySelector("iframe")) return;
+    state.mentorSig = sig;
+  }
   v.innerHTML = state.tab === "calendar" ? viewCalendar()
     : state.tab === "insights" ? viewInsights()
     : state.tab === "why" ? viewWhy()
+    : state.tab === "mentor" ? viewMentor()
     : viewToday();
   if (state.tab === "why") v.querySelectorAll("textarea").forEach(fit);
   if (state.lastTab !== state.tab) {
@@ -1074,6 +1235,15 @@ $("#view").addEventListener("click", (e) => {
       t.classList.add("jump");
       setTimeout(() => openBad(date), 420);
       return;
+    case "mentor-watch":
+      return toggleMentor("watched");
+    case "mentor-homework":
+      return toggleMentor("homework");
+    case "mentor-reset":
+      return resetMentor();
+    case "mentor-pick":
+      state.mentorPick = Number(t.dataset.i);
+      return render();
     case "toggle-edit":
       return toggleWhyEdit();
     case "add-why":
@@ -1157,6 +1327,15 @@ $("#view").addEventListener("pointerover", (e) => {
 });
 
 $("#view").addEventListener("input", (e) => { if (e.target.tagName === "TEXTAREA") fit(e.target); });
+
+// Mentor roadmap: remember which week dropdowns are open, so a redraw does not close them.
+// (The toggle event does not bubble, so this listens in the capture phase.)
+$("#view").addEventListener("toggle", (e) => {
+  if (!e.target.matches?.("details.road-week")) return;
+  state.mentorOpen ??= new Set();
+  const wk = e.target.dataset.week;
+  if (e.target.open) state.mentorOpen.add(wk); else state.mentorOpen.delete(wk);
+}, true);
 
 // Text areas fit their content again when the width changes (for example, rotating the phone).
 window.addEventListener("resize", () => document.querySelectorAll("#view textarea").forEach(fit));

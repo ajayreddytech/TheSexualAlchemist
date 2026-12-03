@@ -605,3 +605,70 @@ input:focus, textarea:focus, .input:focus, .field:focus {
 .cause-row { flex-wrap: nowrap; }
 .cause-row > span:first-child { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; color: var(--text); }
 .cause-row > b { flex: none; }
+
+/* ---------- mentor: one video a day, with the roadmap ---------- */
+/* stop the Mentor screen from being wider than the phone (that made the page look zoomed out) */
+.mentor-layout { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; width: 100%; max-width: 100%; overflow-wrap: anywhere; }
+.mentor-layout > * { min-width: 0; max-width: 100%; }
+.mentor-layout .sec-head { min-width: 0; }
+.mentor-layout h3 { overflow-wrap: anywhere; }
+.mentor-day { font-size: clamp(1.6rem, 4.6vw, 2.4rem); font-weight: 800; margin-top: 6px; color: var(--text); }
+.mentor-video { position: relative; width: 100%; aspect-ratio: 16 / 9; margin-top: 14px; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: #0b1210; }
+.mentor-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.mentor-status { margin-top: 14px; line-height: 1.5; color: var(--muted); }
+/* the video is the main thing: full width of the card, larger on every screen */
+.mentor-now .mentor-video { aspect-ratio: 16 / 9; min-height: 240px; border-radius: 20px; }
+.mentor-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.check-btn {
+  padding: 16px 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  font: inherit; font-weight: 700; font-size: .95rem; cursor: pointer;
+  transition: background .25s var(--ease), box-shadow .25s var(--ease), transform .2s var(--ease);
+}
+.check-btn:active { transform: scale(.97); }
+.check-btn.watch { border-color: rgba(16, 217, 138, .45); color: #bff5dc; }
+.check-btn.homework { border-color: rgba(255, 179, 71, .5); color: #ffe2b8; }
+.check-btn.watch.on { background: linear-gradient(135deg, #2cf7a8, var(--good-deep)); color: #fff; border-color: transparent; box-shadow: 0 6px 20px -8px rgba(16, 217, 138, .7); }
+.check-btn.homework.on { background: linear-gradient(135deg, #FFB347, #FF7A1A); color: #1a0d05; border-color: transparent; box-shadow: 0 6px 20px -8px rgba(255, 122, 26, .7); }
+.mentor-welcome { margin-top: 10px; color: var(--gold-soft); font-weight: 600; line-height: 1.5; }
+.road-list li { flex-wrap: wrap; }
+.road-name { flex: 1 1 200px; min-width: 0; }
+.road-marks { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+.mark {
+  font-size: .7rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+  border: 1px solid var(--line); color: var(--muted); background: transparent;
+}
+.mark.watch.on { background: linear-gradient(135deg, #2cf7a8, var(--good-deep)); color: #fff; border-color: transparent; }
+.mark.homework.on { background: linear-gradient(135deg, #FFB347, #FF7A1A); color: #1a0d05; border-color: transparent; }
+.road-week { margin-top: 10px; border: 1px solid var(--line); border-radius: 16px; background: #0b1210; overflow: hidden; }
+.road-week summary {
+  display: grid; grid-template-columns: 1fr auto; gap: 10px 12px; align-items: center; cursor: pointer;
+  padding: 14px 16px; font-weight: 700; color: var(--gold-soft); list-style: none;
+}
+.road-week summary::-webkit-details-marker { display: none; }
+.road-head { grid-column: 1; grid-row: 1; display: flex; justify-content: space-between; align-items: center; gap: 10px; min-width: 0; }
+.road-week summary::after { content: "▾"; grid-column: 2; grid-row: 1; color: var(--gold); transition: transform .25s var(--ease); }
+/* each week's own progress bar: green, and it shows even when the week is closed */
+.road-sum-bar { grid-column: 1 / -1; grid-row: 2; margin-top: 0; height: 8px; }
+.road-sum-bar i { background: linear-gradient(90deg, var(--good-deep), var(--good)); }
+.check-btn:disabled { opacity: .85; cursor: default; }
+.road-week[open] summary::after { transform: rotate(180deg); }
+.road-week .road-list { padding: 0 12px 12px; margin: 0; }
+.mentor-reset { margin-top: 18px; width: 100%; }
+.road-list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
+.road-list li {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 12px; background: #0b1210; border: 1px solid var(--line); font-size: .92rem; line-height: 1.35;
+}
+.road-list li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.road-list li.done { border-color: rgba(16, 217, 138, .45); }
+.road-list li.now { border-color: var(--gold-soft); box-shadow: var(--glow); }
+.road-list li { cursor: pointer; }
+.road-list li.ahead { opacity: .92; }
+.road-list li.picked { border-color: var(--gold-soft); box-shadow: var(--glow); }
+.road-list li.locked { opacity: .55; }
+.road-tag { flex: none; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.road-list li.done .road-tag { color: var(--good); }
+.road-list li.now .road-tag { color: var(--gold-soft); }
+@media (min-width: 768px) {
+  .mentor-now .mentor-video { min-height: 420px; }
+}
