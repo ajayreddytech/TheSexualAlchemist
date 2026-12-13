@@ -9,6 +9,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { MENTOR_VIDEOS, driveEmbedUrl } from "./mentor-videos.js";
+import { mountWorkbook } from "./workbook.js";
 
 /* ---------- setup ---------- */
 // Auth state is kept in IndexedDB (not localStorage, not sessionStorage).
@@ -110,6 +111,8 @@ onAuthStateChanged(auth, (user) => {
   $("#app").hidden = !user;
   if (user) {
     subscribe(user.uid);
+    $("#umName").textContent = user.displayName || "No name set";
+    $("#umEmail").textContent = user.email || "";
   } else {
     state.unsub?.();
     state.unsub = null;
@@ -192,11 +195,10 @@ function renderFlow() {
       <h2>Roughly what time did it happen?</h2>
       <p class="sub">An approximate time is enough.</p>
       <form id="timeForm" class="stack">
-        <input id="timeInput" class="input" type="time" />
+        <input id="timeInput" class="input" type="time" required value="${flow.date === todayKey() ? new Date().toTimeString().slice(0, 5) : ""}" />
         <div class="modal-actions">
           <button type="button" class="btn ghost" data-act="cancel">Cancel</button>
           <span class="spacer"></span>
-          <button type="button" class="btn ghost" data-act="time-skip">Not sure</button>
           <button class="btn bad" type="submit">Next</button>
         </div>
       </form>`;
@@ -215,7 +217,7 @@ function renderFlow() {
       <div class="modal-actions">
         <button type="button" class="btn ghost" data-act="cancel">Cancel</button>
         <span class="spacer"></span>
-        <button type="button" class="btn ghost" data-act="root" ${flow.chain.length ? "" : "disabled"}>I've hit the root cause</button>
+        <button type="button" class="btn ghost" data-act="root">I've hit the root cause</button>
         <button class="btn bad" type="submit">Next why</button>
       </div>
     </form>`;
@@ -257,8 +259,9 @@ function answers(k) {
     </div>`;
 }
 
-function statusCard(e) {
+function statusCard(e, clearKey) {
   const good = e.result === "good";
+  const clear = clearKey ? `<button class="btn ghost" type="button" data-act="clear" data-date="${clearKey}">Clear</button>` : "";
   return `
     <div class="status ${good ? "good" : "bad"}">
       <div>
@@ -267,7 +270,10 @@ function statusCard(e) {
           ? `<p>Energy saved. Keep building.</p>`
           : `<p>Time: ${esc(fmtTime(e.approxTime))}</p><p>Root cause: ${esc(e.rootCause || "—")}</p>`}
       </div>
-      <button class="btn ghost" type="button" data-act="edit">Change answer</button>
+      <div class="row wrap">
+        <button class="btn ghost" type="button" data-act="edit">Change answer</button>
+        ${clear}
+      </div>
     </div>`;
 }
 
@@ -304,13 +310,19 @@ function viewToday() {
   const s = stats();
   const showAnswers = !e || state.editingToday;
   const cancelEdit = state.editingToday ? `<button class="link" type="button" data-act="cancel-edit">Cancel</button>` : "";
+  // Today is logged but an earlier day is still pending: show today's answer here, with Clear.
+  const te = state.days.get(todayKey());
+  const todayRow = !isToday && te
+    ? `<div class="row wrap"><span class="sub">Today: ${te.result === "good" ? "Good" : "Bad"}</span><button class="btn ghost" type="button" data-act="clear" data-date="${todayKey()}">Clear today</button></div>`
+    : "";
   return `
     <div class="today-layout">
       <section class="card">
         <p class="eyebrow">${esc(fmtLong(parseKey(k)))}${isToday ? "" : " · not logged yet"}</p>
         <h2 class="question">${isToday ? "Did you save your life energy today?" : "Did you save your life energy that day?"}</h2>
         <p class="sub">Good means you saved your life-giving energy. Bad means you watched porn or released your life-giving energy. Either way, be honest here.</p>
-        ${showAnswers ? answers(k) + cancelEdit : statusCard(e)}
+        ${showAnswers ? answers(k) + cancelEdit : statusCard(e, isToday ? k : null)}
+        ${todayRow}
       </section>
       <section class="stack">
         <div class="stat-grid">
@@ -388,8 +400,8 @@ const HIDDEN_CAUSES = new Set(["Relapse, no trigger noted", "Unclear note", "Hea
 // Very similar causes that are shown as one line (in Top root causes and in the reason picker).
 // The count is the number of bad days that had any of them.
 const CAUSE_GROUPS = [
-  { label: "Triggering movies, shows or sexual content", members: ["Triggering movies or shows", "Sexual content (soft porn, nudes, erotic dream)"] },
-  { label: "Intrusive thoughts or compulsive urges", members: ["Intrusive thoughts (past love)", "Compulsive urge"] },
+  { label: "Triggering movies / shows / soft porn / triggering people online", members: ["Triggering movies or shows", "Sexual content (soft porn, nudes, erotic dream)"] },
+  { label: "Intrusive thoughts / compulsive urges", members: ["Intrusive thoughts (past love)", "Compulsive urge"] },
 ];
 const GROUP_OF = new Map(CAUSE_GROUPS.flatMap((g) => g.members.map((m) => [m.toLowerCase(), g.label])));
 // A cause that is no longer shown: each time it is logged, it counts toward these causes instead.
@@ -402,19 +414,29 @@ const EXTRA_COUNTS = [
 // A reason that matches none of them stays as it was written.
 const BUCKET_RULES = [
   [/nsfw browsing/i, "Casual NSFW browsing"],
-  [/sexual|movie|shows?\b|nsfw|porn|nude|erotic/i, "Triggering movies, shows or sexual content"],
-  [/triggering person|person/i, "Triggering person (in person or online)"],
+  [/sexual|movie|shows?\b|nsfw|porn|nude|erotic/i, "Triggering movies / shows / soft porn / triggering people online"],
+  [/triggering person|person/i, "Triggering person (in person / online)"],
   [/divert/i, "Didn't divert at first thought"],
-  [/urge|intrusive|thought/i, "Intrusive thoughts or compulsive urges"],
+  [/urge|intrusive|thought/i, "Intrusive thoughts / compulsive urges"],
+  [/last night|previous night|carry ?over|from past days?/i, "Carry over from past days"],
   [/sleep|woke|asleep/i, "Sleep disruption (can't sleep, woke early)"],
   [/\bnap\b/i, "Noon nap"],
   [/late-night|screen|laptop/i, "Late-night screens (laptop, blue light)"],
-  [/phone|scroll|web/i, "Phone or web scrolling"],
-  [/idle|lying|lazy|laziness|lazily|\bbed\b/i, "Idle time or lying on bed"],
+  [/phone|scroll|web/i, "Phone / web scrolling"],
+  [/idle|lying|lazy|laziness|lazily|\bbed\b/i, "Idle time / lying on bed"],
   [/mood|dysphoria|frustrat/i, "Low mood (dysphoria, frustration)"],
   [/practice|mantra|japa/i, "Skipped practice (mantra, japa, simulations)"],
 ];
 const bucketOf = (t) => (BUCKET_RULES.find(([re]) => re.test(t)) || [null, t])[1];
+
+// The sleep cause is split by when the slip happened: at night (or no time given), or in the daytime.
+const SLEEP_CAUSE = "Sleep disruption (can't sleep, woke early)";
+const sleepLabel = (t) => {
+  const b = bucket(t);
+  return b === "Morning" || b === "Afternoon" || b === "Evening"
+    ? "Slept again after waking up in the morning"
+    : "Couldn't sleep even after hitting the bed for so long";
+};
 
 // Words that do not say what a cause is about. Used to find causes that are worded alike.
 const CAUSE_STOP = new Set(["the", "and", "was", "were", "with", "for", "that", "this", "from", "into", "about", "just", "some", "very", "lot", "something", "not", "but", "when", "then", "had", "have", "got", "out", "after", "before", "on", "in", "at", "of", "to", "a", "an", "i", "my", "me", "it", "is", "be", "or", "so", "as", "by", "up", "did", "do", "didn", "there", "also"]);
@@ -439,8 +461,9 @@ function rankCauses(list) {
     // A reason that lists several causes separated by ";" is split into its parts.
     raw.flatMap((c) => (c || "").split(";")).map((c) => c.trim()).filter((c) => c && !HIDDEN_CAUSES.has(c)).forEach((t) => {
       const extra = EXTRA_COUNTS.find((x) => x.match.test(t));
-      if (extra) { extra.labels.forEach((l) => names.set(l.toLowerCase(), l)); return; }
-      const label = GROUP_OF.get(t.toLowerCase()) || bucketOf(t);
+      if (extra) { extra.labels.forEach((l) => { const s = l === SLEEP_CAUSE ? sleepLabel(e.approxTime) : l; names.set(s.toLowerCase(), s); }); return; }
+      const got = GROUP_OF.get(t.toLowerCase()) || bucketOf(t);
+      const label = got === SLEEP_CAUSE ? sleepLabel(e.approxTime) : got;
       names.set(label.toLowerCase(), label);
     });
     names.forEach((text, k) => {
@@ -659,11 +682,6 @@ function progressCard() {
     <text x="${x(n - 1).toFixed(1)}" y="${H - 8}" class="axis-label" text-anchor="end">${esc(shortLabel(series[n - 1].key, gran))}</text>`;
 
   const last = values[n - 1];
-  const note = cum
-    ? "Cumulative green/good rate from the first logged period to now. Unlogged days count as red once they are two days old."
-    : gran === "day"
-      ? "Each day is a pulse: 100% if it was clean, 0% if not. Unlogged days count as red once they are two days old."
-      : `Clean days as a share of each ${gran}. Unlogged days count as red once they are two days old; the current ${gran} counts days so far.`;
 
   return `
     <section class="card wide">
@@ -685,7 +703,6 @@ function progressCard() {
         ${dots}
         ${xLabels}
       </svg>
-      <p class="sub">${note}</p>
     </section>`;
 }
 
@@ -767,9 +784,6 @@ function viewInsights() {
 
   const topCauses = rankCauses(badEntries);
   const causeRows = topCauses.map((c) => `<li class="row-line cause-row"><span>${esc(c.text)}</span><b>${c.n}×</b></li>`).join("");
-  const avgDepth = badEntries.length
-    ? (badEntries.reduce((x, e) => x + (e.chain?.length || 0), 0) / badEntries.length).toFixed(1)
-    : "—";
 
   // Month by month: percentage only. Current month counts days so far.
   const tm = tk.slice(0, 7);
@@ -826,7 +840,6 @@ function viewInsights() {
           ${kpi(ySum.good, "Good", "g")}
           ${kpi(ySum.bad, "Bad", "b")}
           ${kpi(ySum.pct + "%", "Green/Good Rate", "gold")}
-          ${kpi(yT.notLogged, "Not logged")}
         </div>
       </section>
 
@@ -837,13 +850,12 @@ function viewInsights() {
           ${kpi(mSum.good, "Good", "g")}
           ${kpi(mSum.bad, "Bad", "b")}
           ${kpi(mSum.pct + "%", "Green/Good Rate", "gold")}
-          ${kpi(mT.notLogged, "Not logged")}
         </div>
       </section>
 
       <section class="card wide">
         <h3>Top clean streaks</h3>
-        <div class="stat-grid">
+        <div class="stat-grid" style="margin-bottom: 14px">
           ${kpi(curGood, "Current clean streak", "g")}
         </div>
         ${topStreaks.length ? previewList("top", "Top clean streaks", topStreaks, streakRow) : `<p class="sub">No clean streaks yet.</p>`}
@@ -869,7 +881,6 @@ function viewInsights() {
       <section class="card">
         <h3>When do slips happen?</h3>
         ${timeBars}
-        <p class="sub">Average root-cause depth: ${avgDepth} "why" steps.</p>
       </section>
 
       <section class="card">
@@ -944,20 +955,20 @@ function viewWhy() {
       <button type="button" class="edit-btn${edit ? " on" : ""}" data-act="toggle-edit" aria-label="${edit ? "Save" : "Edit"}" title="${edit ? "Save" : "Edit"}">${edit ? ICON_SAVE : ICON_EDIT}</button>
     </div>
 
-    <section class="card wide">
+    <section class="card wide sec-why">
       <div class="sec-head"><span class="sec-icon">${ICON.compass}</span><h3>My Why</h3></div>
       ${edit
         ? listEdit(whys, "why") + `<button type="button" class="btn ghost add-btn" data-act="add-why">${ICON_PLUS}Add a why</button>`
         : listView(whys)}
     </section>
 
-    <section class="card wide">
+    <section class="card wide sec-trig">
       <div class="sec-head"><span class="sec-icon">${ICON.bolt}</span><h3>My Triggers and Actions</h3></div>
       <div class="trigger-head"><span>Trigger</span><span>What I Will Do</span></div>
       ${edit ? trigEdit + `<button type="button" class="btn ghost add-btn" data-act="add-trigger">${ICON_PLUS}Add a trigger</button>` : trigView}
     </section>
 
-    <section class="card wide">
+    <section class="card wide sec-doom">
       <div class="sec-head"><span class="sec-icon">${ICON.sun}</span><h3>My Doomed Life</h3></div>
       ${edit
         ? listEdit(dooms, "doom") + `<button type="button" class="btn ghost add-btn" data-act="add-doom">${ICON_PLUS}Add a doomed moment</button>`
@@ -965,17 +976,61 @@ function viewWhy() {
     </section>`;
 }
 
+// Two columns on laptops. Each item goes into the shorter column, so no gaps are left, and the
+// columns rebalance as text is typed, grows or is deleted. Phones keep one column in order.
+const TWO_COLUMNS = window.matchMedia("(min-width: 768px)");
+let orderSeq = 0;
+function layoutColumns(list) {
+  if (!list) return;
+  const active = document.activeElement;
+  const focusedHere = active && list.contains(active) && active !== list ? active : null;
+  const sel = focusedHere && focusedHere.selectionStart != null ? [focusedHere.selectionStart, focusedHere.selectionEnd] : null;
+
+  // Collect items in their original order (new items go last)
+  const items = [...list.children].flatMap((c) => (c.classList.contains("bal-col") ? [...c.children] : [c]));
+  items.forEach((el) => { if (!el.dataset.ord) el.dataset.ord = String(++orderSeq); });
+  items.sort((a, b) => Number(a.dataset.ord) - Number(b.dataset.ord));
+
+  if (!TWO_COLUMNS.matches) {
+    list.replaceChildren(...items);
+  } else {
+    const a = document.createElement("div");
+    const b = document.createElement("div");
+    a.className = b.className = "bal-col";
+    list.replaceChildren(a, b);
+    a.append(...items);                                   // measure at the column width
+    const heights = items.map((el) => el.offsetHeight + 10);
+    a.replaceChildren();
+    let ha = 0, hb = 0;
+    items.forEach((el, i) => {
+      if (ha <= hb) { a.append(el); ha += heights[i]; }
+      else { b.append(el); hb += heights[i]; }
+    });
+  }
+
+  if (focusedHere && focusedHere.isConnected) {
+    focusedHere.focus({ preventScroll: true });
+    if (sel) focusedHere.setSelectionRange(sel[0], sel[1]);
+  }
+}
+function layoutAllColumns(root) {
+  root.querySelectorAll(".item-list, .trigger-list").forEach(layoutColumns);
+}
+
 function addItem(kind) {
   const list = $(`#${kind}List`);
   list.insertAdjacentHTML("beforeend", itemBlock(kind));
   const t = list.lastElementChild.querySelector("textarea");
+  layoutColumns(list);
   t.focus();
 }
 
 function addTriggerRow() {
   const list = $("#triggerRows");
   list.insertAdjacentHTML("beforeend", triggerRow());
-  list.lastElementChild.querySelector("textarea").focus();
+  const t = list.lastElementChild.querySelector("textarea");
+  layoutColumns(list);
+  t.focus();
 }
 
 // The one edit button: first press opens edit mode, second press saves.
@@ -1110,6 +1165,11 @@ function viewMentor() {
         ${controls}
       </section>
       <section class="card">
+        <div class="sec-head"><span class="sec-icon">${ICON_LIST}</span><h3>Workbook</h3></div>
+        <div class="workbook"><iframe src="workbook.pdf#view=FitH" title="30 Day Porn Free Challenge Workbook" loading="lazy"></iframe><div id="wbPages" class="wb-pages"></div></div>
+        <a class="btn ghost workbook-open" href="workbook.pdf" target="_blank" rel="noopener">Open workbook</a>
+      </section>
+      <section class="card">
         <div class="sec-head"><span class="sec-icon">${ICON_LIST}</span><h3>Roadmap</h3></div>
         ${roadmap}
         <button type="button" class="btn bad mentor-reset" data-act="mentor-reset">Reset My Progress</button>
@@ -1176,6 +1236,8 @@ function render() {
     : state.tab === "mentor" ? viewMentor()
     : viewToday();
   if (state.tab === "why") v.querySelectorAll("textarea").forEach(fit);
+  if (state.tab === "why") layoutAllColumns(v);
+  if (state.tab === "mentor") mountWorkbook(v);
   if (state.lastTab !== state.tab) {
     v.classList.remove("fade-in");
     void v.offsetWidth;
@@ -1202,8 +1264,21 @@ $("#signIn").addEventListener("click", async () => {
   }
 });
 
+// Top-right menu: shows the signed-in account and a Log out button
+function setMenu(open) {
+  $("#userMenu").hidden = !open;
+  $("#menuBtn").setAttribute("aria-expanded", String(open));
+}
+$("#menuBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  setMenu($("#userMenu").hidden);
+});
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".menu-wrap")) setMenu(false);
+});
 $("#signOutBtn").addEventListener("click", () => {
-  if (confirm("Sign out of The Sexual Alchemist?")) signOut(auth);
+  setMenu(false);
+  signOut(auth);
 });
 
 $("#tabbar").addEventListener("click", (e) => {
@@ -1270,6 +1345,12 @@ $("#view").addEventListener("click", (e) => {
     case "cancel-edit":
       state.editingToday = false;
       return render();
+    case "clear":
+      state.editingToday = false;
+      deleteDoc(doc(db, "users", state.user.uid, "days", date))
+        .then(() => toast("Today's answer cleared"))
+        .catch((err) => toast(friendly(err)));
+      return;
     case "prev":
     case "next":
       state.month = new Date(state.month.getFullYear(), state.month.getMonth() + (act === "next" ? 1 : -1), 1);
@@ -1289,7 +1370,6 @@ $("#view").addEventListener("click", (e) => {
 $("#modal").addEventListener("click", (e) => {
   const act = e.target.closest("[data-act]")?.dataset.act;
   if (act === "cancel") closeModal();
-  if (act === "time-skip") { flow.time = "unknown"; flow.step = "why"; renderFlow(); }
   if (act === "root") finishBad();
   if (act === "close-list") closeModal();
 });
@@ -1334,7 +1414,12 @@ $("#view").addEventListener("pointerover", (e) => {
   info.replaceChildren(b, document.createTextNode(` · ${n} day${n > 1 ? "s" : ""}`));
 });
 
-$("#view").addEventListener("input", (e) => { if (e.target.tagName === "TEXTAREA") fit(e.target); });
+$("#view").addEventListener("input", (e) => {
+  if (e.target.tagName !== "TEXTAREA") return;
+  fit(e.target);
+  layoutColumns(e.target.closest(".item-list, .trigger-list"));   // a longer or shorter text moves the items to balance the columns
+});
+window.addEventListener("resize", () => { if (state.tab === "why") layoutAllColumns($("#view")); });
 
 // Mentor roadmap: remember which week dropdowns are open, so a redraw does not close them.
 // (The toggle event does not bubble, so this listens in the capture phase.)

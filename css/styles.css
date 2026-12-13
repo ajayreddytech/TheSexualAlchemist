@@ -101,6 +101,20 @@ button { font: inherit; }
 }
 .icon-btn:active { transform: scale(.92); }
 
+/* ---------- top-right menu: signed-in account and Log out ---------- */
+.menu-wrap { position: relative; flex: none; }
+.user-menu {
+  position: absolute; right: 0; top: calc(100% + 10px); z-index: 30;
+  width: min(280px, calc(100vw - 36px)); padding: 16px; border-radius: 18px;
+  background: #241733; border: 1px solid var(--line); box-shadow: var(--glow);
+  display: grid; gap: 6px; text-align: left;
+}
+.user-menu[hidden] { display: none; }
+.um-label { font-size: .68rem; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); font-weight: 700; }
+.um-name { font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+.um-email { font-size: .9rem; color: var(--muted); overflow-wrap: anywhere; }
+.um-logout { width: 100%; margin-top: 10px; }
+
 .view {
   flex: 1; width: 100%; max-width: 1180px; margin: 0 auto;
   padding: 18px 16px calc(120px + env(safe-area-inset-bottom));
@@ -593,6 +607,26 @@ input:focus, textarea:focus, .input:focus, .field:focus {
   resize: none; overflow: hidden;
 }
 
+/* ---------- course workbook: the PDF shown inside the course screen ---------- */
+.workbook { margin-top: 12px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); }
+.workbook iframe { display: block; width: 100%; height: 70vh; min-height: 480px; border: 0; }
+.workbook-open { display: inline-flex; margin-top: 12px; text-decoration: none; }
+/* Phones: pages are drawn one by one (js/workbook.js) instead of the embedded viewer */
+.wb-pages { display: none; }
+@media (max-width: 600px) {
+  .workbook iframe { display: none; }
+  .wb-pages { display: grid; gap: 10px; padding: 8px; background: #1a1024; max-height: 70vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .wb-pages .wb-page { width: 100%; height: auto; display: block; border-radius: 8px; background: #fff; }
+  .workbook-open { display: flex; width: 100%; justify-content: center; margin-top: 4px; }
+}
+
+/* ---------- laptop: My Why, Triggers and Actions, Doomed Life in 2 columns ---------- */
+@media (min-width: 768px) {
+  /* Two columns, filled by js/app.js (layoutColumns): each item goes into the shorter column */
+  .item-list, .trigger-list { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 12px; }
+  .bal-col { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+}
+
 /* ---------- mobile only ---------- */
 @media (max-width: 600px) {
   /* My Why triggers: one under the other, trigger then action */
@@ -672,3 +706,89 @@ input:focus, textarea:focus, .input:focus, .field:focus {
 .road-tag { flex: none; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .road-list li.done .road-tag { color: var(--good); }
 .road-list li.now .road-tag { color: var(--gold-soft); }
+
+/* ---------- My Why, My Triggers and Actions, My Doomed Life: colour themes on the dark background ---------- */
+/* My Why: gold */
+.sec-why { border-top: 3px solid var(--gold); background: radial-gradient(120% 80% at 0% 0%, rgba(217, 178, 95, .16), transparent 60%), var(--surface); }
+.sec-why .sec-icon { background: rgba(217, 178, 95, .16); color: var(--gold-soft); border: 1px solid rgba(217, 178, 95, .4); }
+.sec-why h3 { color: var(--gold-soft); }
+.sec-why .item-view { background: linear-gradient(135deg, rgba(217, 178, 95, .18), rgba(217, 178, 95, .04)); border: 1px solid rgba(217, 178, 95, .28); border-left: 4px solid var(--gold); color: var(--text); font-size: 1.02rem; }
+.sec-why .why-in { background: linear-gradient(135deg, rgba(217, 178, 95, .14), rgba(217, 178, 95, .03)); border: 1px solid rgba(217, 178, 95, .3); border-left: 4px solid var(--gold); }
+
+/* My Triggers and Actions: orange, with red for the trigger and green for the action */
+.sec-trig { border-top: 3px solid #FF7A1A; background: radial-gradient(120% 80% at 100% 0%, rgba(255, 122, 26, .16), transparent 60%), var(--surface); }
+.sec-trig .sec-icon { background: rgba(255, 122, 26, .16); color: #FFB347; border: 1px solid rgba(255, 122, 26, .45); }
+.sec-trig h3 { color: #FFB347; }
+.trigger-head span:first-child { color: var(--bad); }
+.trigger-head span:last-child { color: var(--good); }
+.sec-trig .trigger-row { background: rgba(255, 122, 26, .05); border: 1px solid rgba(255, 122, 26, .28); border-radius: 18px; }
+.sec-trig .tv-row:hover { border-color: rgba(255, 122, 26, .55); box-shadow: 0 0 18px -6px rgba(255, 122, 26, .5); }
+.sec-trig .tv { font-size: 1rem; }
+.sec-trig .tv-row .tv:first-child { background: linear-gradient(135deg, rgba(255, 59, 78, .2), rgba(255, 59, 78, .05)); border-left: 4px solid var(--bad); }
+.sec-trig .tv-row .tv:last-child { background: linear-gradient(135deg, rgba(16, 217, 138, .18), rgba(16, 217, 138, .04)); border-left: 4px solid var(--good); }
+.sec-trig .arrow { color: #FFB347; filter: drop-shadow(0 0 6px rgba(255, 122, 26, .7)); }
+.sec-trig .trigger-in { background: linear-gradient(135deg, rgba(255, 59, 78, .16), rgba(255, 59, 78, .03)); border: 1px solid rgba(255, 59, 78, .4); }
+.sec-trig .action-in { background: linear-gradient(135deg, rgba(16, 217, 138, .14), rgba(16, 217, 138, .03)); border: 1px solid rgba(16, 217, 138, .4); }
+
+/* My Doomed Life: crimson */
+.sec-doom { border-top: 3px solid var(--bad); background: radial-gradient(120% 80% at 0% 100%, rgba(255, 59, 78, .16), transparent 60%), var(--surface); }
+.sec-doom .sec-icon { background: rgba(255, 59, 78, .16); color: #ff7a85; border: 1px solid rgba(255, 59, 78, .45); }
+.sec-doom h3 { color: #ff7a85; }
+.sec-doom .item-view { background: linear-gradient(135deg, rgba(255, 59, 78, .2), rgba(255, 59, 78, .04)); border: 1px solid rgba(255, 59, 78, .3); border-left: 4px solid var(--bad); font-size: 1.02rem; }
+.sec-doom .doom-in { background: linear-gradient(135deg, rgba(255, 59, 78, .16), rgba(255, 59, 78, .03)); border: 1px solid rgba(255, 59, 78, .35); border-left: 4px solid var(--bad); }
+
+/* Text that reads like a sentence: a little more air */
+.sec-why .item-view, .sec-doom .item-view, .sec-trig .tv { line-height: 1.6; }
+
+/* ---------- pastel rotation: My Why and My Doomed Life (no two neighbours share a colour) ---------- */
+.sec-why .item-view, .sec-why .item, .sec-doom .item-view, .sec-doom .item { --c: #ffb3c6; }
+.sec-why .item-view:nth-child(6n+2), .sec-why .item:nth-child(6n+2), .sec-doom .item-view:nth-child(6n+2), .sec-doom .item:nth-child(6n+2) { --c: #a8e6cf; }
+.sec-why .item-view:nth-child(6n+3), .sec-why .item:nth-child(6n+3), .sec-doom .item-view:nth-child(6n+3), .sec-doom .item:nth-child(6n+3) { --c: #c5b3ff; }
+.sec-why .item-view:nth-child(6n+4), .sec-why .item:nth-child(6n+4), .sec-doom .item-view:nth-child(6n+4), .sec-doom .item:nth-child(6n+4) { --c: #ffe59a; }
+.sec-why .item-view:nth-child(6n+5), .sec-why .item:nth-child(6n+5), .sec-doom .item-view:nth-child(6n+5), .sec-doom .item:nth-child(6n+5) { --c: #a7d8ff; }
+.sec-why .item-view:nth-child(6n), .sec-why .item:nth-child(6n), .sec-doom .item-view:nth-child(6n), .sec-doom .item:nth-child(6n) { --c: #ffc9a3; }
+.sec-why .item-view, .sec-doom .item-view {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c) 22%, transparent), color-mix(in srgb, var(--c) 5%, transparent));
+  border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); border-left: 4px solid var(--c);
+  box-shadow: 0 0 18px -10px var(--c);
+}
+.sec-why .why-in, .sec-doom .doom-in {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c) 18%, transparent), color-mix(in srgb, var(--c) 4%, transparent));
+  border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); border-left: 4px solid var(--c);
+}
+.sec-doom .item-view { color: var(--text); }
+
+/* ---------- My Triggers and Actions: shades of red (trigger) and green (action) ---------- */
+/* One gray row, one red for every trigger, one green for every action */
+.sec-trig .trigger-row { --r: #ff4d63; --g: #2be3a0; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .14); }
+.sec-trig .tv-row .tv:first-child, .sec-trig .trigger-in {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--r) 26%, transparent), color-mix(in srgb, var(--r) 6%, transparent));
+  border: 1px solid color-mix(in srgb, var(--r) 45%, transparent); border-left: 4px solid var(--r);
+}
+.sec-trig .tv-row .tv:last-child, .sec-trig .action-in {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--g) 24%, transparent), color-mix(in srgb, var(--g) 6%, transparent));
+  border: 1px solid color-mix(in srgb, var(--g) 45%, transparent); border-left: 4px solid var(--g);
+}
+
+/* ---------- final: only the left border changes colour (My Why and My Doomed Life) ---------- */
+.sec-why .item-view, .sec-doom .item-view { background: var(--bg); border: 1px solid var(--line); border-left: 4px solid var(--c); box-shadow: none; }
+.sec-why .why-in, .sec-doom .doom-in { background: var(--bg); border: 1px solid var(--line); border-left: 4px solid var(--c); }
+
+/* ---------- final: workbook on phones, one page at a time (swipe sideways) ---------- */
+@media (max-width: 600px) {
+  .wb-pages { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0; gap: 0; max-height: none; scrollbar-width: none; border-radius: 0; }
+  .wb-pages::-webkit-scrollbar { display: none; }
+  .wb-pages .wb-page { flex: 0 0 100%; width: 100%; scroll-snap-align: start; border-radius: 0; }
+}
+
+/* ---------- workbook on phones: Prev / Next buttons ---------- */
+.wb-nav { display: none; }
+@media (max-width: 600px) {
+  .wb-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+  .wb-btn { padding: 10px 14px; min-height: 44px; }
+  .wb-count { font-size: .9rem; color: var(--muted); white-space: nowrap; }
+}
+
+/* ---------- trigger and action boxes: right border in the same colour as the left ---------- */
+.sec-trig .tv-row .tv:first-child, .sec-trig .trigger-in { border-right: 4px solid var(--r); }
+.sec-trig .tv-row .tv:last-child, .sec-trig .action-in { border-right: 4px solid var(--g); }

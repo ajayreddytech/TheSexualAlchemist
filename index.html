@@ -68,7 +68,15 @@
           <p id="greeting" class="greet"></p>
         </div>
       </div>
-      <button id="signOutBtn" class="icon-btn" type="button" aria-label="Sign out">⎋</button>
+      <div class="menu-wrap">
+        <button id="menuBtn" class="icon-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="userMenu">☰</button>
+        <div id="userMenu" class="user-menu" hidden>
+          <p class="um-label">Signed in as</p>
+          <p id="umName" class="um-name"></p>
+          <p id="umEmail" class="um-email"></p>
+          <button id="signOutBtn" class="btn bad um-logout" type="button">Log out</button>
+        </div>
+      </div>
     </header>
 
     <main id="view" class="view"></main>
