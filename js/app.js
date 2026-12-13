@@ -931,22 +931,68 @@ function triggerRow(trigger = "", action = "") {
     <div class="trigger-row">
       <textarea class="field trigger-in" rows="1" placeholder="Trigger">${esc(trigger)}</textarea>
       <div class="arrow" aria-hidden="true">${ICON.arrow}</div>
-      <textarea class="field action-in" rows="1" placeholder="What I will do">${esc(action)}</textarea>
+      <textarea class="field action-in" rows="1" placeholder="Action">${esc(action)}</textarea>
       <button type="button" class="row-remove" data-act="remove-row" aria-label="Remove">×</button>
     </div>`;
 }
 
+// ----- custom sections (added by you in edit mode): a list, or trigger and action pairs -----
+const SECTION_COLORS = [["Gold", "#d9b25f"], ["Orange", "#FF7A1A"], ["Red", "#ff3b4e"], ["Green", "#10d98a"], ["Blue", "#7aa7ff"], ["Purple", "#b58cff"], ["Pink", "#ff8fb1"], ["Teal", "#5fd4d4"]];
+const colorOptions = (sel) => SECTION_COLORS.map(([n, c]) => `<option value="${c}"${c === sel ? " selected" : ""}>${n}</option>`).join("");
+const newSecId = () => "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const pairRowView = (x) => `<div class="trigger-row tv-row"><div class="tv"><span class="tv-tag t">Trigger</span>${esc(x.trigger)}</div><div class="arrow" aria-hidden="true">${ICON.arrow}</div><div class="tv"><span class="tv-tag a">Action</span>${esc(x.action)}</div></div>`;
+const csItem = (t = "") => `<div class="item"><textarea class="field cs-in" rows="1" placeholder="Add an item">${esc(t)}</textarea><button type="button" class="row-remove" data-act="remove-row" aria-label="Remove">×</button></div>`;
+
+function customView(s, secAttr) {
+  const isPairs = s.kind === "pairs";
+  const body = isPairs
+    ? ((s.pairs || []).length ? `<div class="trigger-list">${s.pairs.map(pairRowView).join("")}</div>` : `<p class="sub">Nothing added yet.</p>`)
+    : ((s.items || []).length ? `<div class="item-list">${s.items.map((t) => `<div class="item-view">${esc(t)}</div>`).join("")}</div>` : `<p class="sub">Nothing added yet.</p>`);
+  return `
+    <details class="card wide sec-acc sec-custom${isPairs ? " sec-trig" : ""}" data-sec="c-${s.id}" style="--c:${esc(s.color)}"${secAttr("c-" + s.id)}>
+      <summary class="sec-head"><span class="sec-icon">${isPairs ? ICON.bolt : ICON.compass}</span><h3>${esc(s.title || "Untitled")}</h3></summary>
+      ${body}
+    </details>`;
+}
+
+function customEdit(s) {
+  const isPairs = s.kind === "pairs";
+  const inner = isPairs
+    ? `<div class="trigger-list cs-pairs">${(s.pairs?.length ? s.pairs : [{ trigger: "", action: "" }]).map((x) => triggerRow(x.trigger, x.action)).join("")}</div>
+       <button type="button" class="btn ghost add-btn" data-act="add-cs-pair" data-id="${s.id}">${ICON_PLUS}Add a trigger</button>`
+    : `<div class="item-list cs-list">${(s.items?.length ? s.items : [""]).map((t) => csItem(t)).join("")}</div>
+       <button type="button" class="btn ghost add-btn" data-act="add-cs-item" data-id="${s.id}">${ICON_PLUS}Add an item</button>`;
+  return `
+    <div class="card wide sec-custom sec-edit${isPairs ? " sec-trig" : ""}" data-custom="${s.id}" data-kind="${s.kind}" style="--c:${esc(s.color)}">
+      <div class="cs-top">
+        <input class="input cs-title" value="${esc(s.title || "")}" placeholder="Section name" aria-label="Section name" />
+        <select class="input cs-color" aria-label="Colour">${colorOptions(s.color)}</select>
+        <button type="button" class="btn ghost" data-act="remove-section">Remove section</button>
+      </div>
+      ${inner}
+    </div>`;
+}
+
+const addSecRow = `<div class="add-sec-row">
+  <button type="button" class="btn ghost add-btn" data-act="add-section" data-kind="list">${ICON_PLUS}Add a list section</button>
+  <button type="button" class="btn ghost add-btn" data-act="add-section" data-kind="pairs">${ICON_PLUS}Add a trigger &amp; action section</button>
+</div>`;
+
 function viewWhy() {
   const r = state.reflection || {};
   const edit = !!state.editingWhy;
+  // Each section is a dropdown in view mode: closed by default, and opening one closes the others.
+  // In edit mode all three stay open and are not grouped.
+  const secAttr = (id) => `${edit ? "" : ' name="why-sec"'}${edit || state.whyOpen === id ? " open" : ""}`;
   const whys = whysOf(r), dooms = doomsOf(r), triggers = triggersOf(r);
+  const sections = Array.isArray(r.sections) ? r.sections : [];
   const none = `<p class="sub">Nothing added yet.</p>`;
   const listView = (list) => list.length
     ? `<div class="item-list">${list.map((t) => `<div class="item-view">${esc(t)}</div>`).join("")}</div>`
     : none;
   const listEdit = (list, kind) => `<div id="${kind}List" class="item-list">${(list.length ? list : [""]).map((t) => itemBlock(kind, t)).join("")}</div>`;
   const trigView = triggers.length
-    ? `<div class="trigger-list">${triggers.map((x) => `<div class="trigger-row tv-row"><div class="tv">${esc(x.trigger)}</div><div class="arrow" aria-hidden="true">${ICON.arrow}</div><div class="tv">${esc(x.action)}</div></div>`).join("")}</div>`
+    ? `<div class="trigger-list">${triggers.map((x) => `<div class="trigger-row tv-row"><div class="tv"><span class="tv-tag t">Trigger</span>${esc(x.trigger)}</div><div class="arrow" aria-hidden="true">${ICON.arrow}</div><div class="tv"><span class="tv-tag a">Action</span>${esc(x.action)}</div></div>`).join("")}</div>`
     : none;
   const trigEdit = `<div id="triggerRows" class="trigger-list">${(triggers.length ? triggers : [{ trigger: "", action: "" }]).map((x) => triggerRow(x.trigger, x.action)).join("")}</div>`;
 
@@ -955,25 +1001,27 @@ function viewWhy() {
       <button type="button" class="edit-btn${edit ? " on" : ""}" data-act="toggle-edit" aria-label="${edit ? "Save" : "Edit"}" title="${edit ? "Save" : "Edit"}">${edit ? ICON_SAVE : ICON_EDIT}</button>
     </div>
 
-    <section class="card wide sec-why">
-      <div class="sec-head"><span class="sec-icon">${ICON.compass}</span><h3>My Why</h3></div>
+    <details class="card wide sec-why sec-acc" data-sec="why"${secAttr("why")}>
+      <summary class="sec-head"><span class="sec-icon">${ICON.compass}</span><h3>My Why</h3></summary>
       ${edit
         ? listEdit(whys, "why") + `<button type="button" class="btn ghost add-btn" data-act="add-why">${ICON_PLUS}Add a why</button>`
         : listView(whys)}
-    </section>
+    </details>
 
-    <section class="card wide sec-trig">
-      <div class="sec-head"><span class="sec-icon">${ICON.bolt}</span><h3>My Triggers and Actions</h3></div>
-      <div class="trigger-head"><span>Trigger</span><span>What I Will Do</span></div>
+    <details class="card wide sec-trig sec-acc" data-sec="trig"${secAttr("trig")}>
+      <summary class="sec-head"><span class="sec-icon">${ICON.bolt}</span><h3>My Triggers &amp; Actions</h3></summary>
+      ${edit ? `<div class="trigger-head"><span>Trigger</span><span>Action</span></div>` : ""}
       ${edit ? trigEdit + `<button type="button" class="btn ghost add-btn" data-act="add-trigger">${ICON_PLUS}Add a trigger</button>` : trigView}
-    </section>
+    </details>
 
-    <section class="card wide sec-doom">
-      <div class="sec-head"><span class="sec-icon">${ICON.sun}</span><h3>My Doomed Life</h3></div>
+    <details class="card wide sec-doom sec-acc" data-sec="doom"${secAttr("doom")}>
+      <summary class="sec-head"><span class="sec-icon">${ICON.sun}</span><h3>My Doomed Life</h3></summary>
       ${edit
         ? listEdit(dooms, "doom") + `<button type="button" class="btn ghost add-btn" data-act="add-doom">${ICON_PLUS}Add a doomed moment</button>`
         : listView(dooms)}
-    </section>`;
+    </details>
+    ${sections.map((s) => (edit ? customEdit(s) : customView(s, secAttr))).join("")}
+    ${edit ? addSecRow : ""}`;
 }
 
 // Two columns on laptops. Each item goes into the shorter column, so no gaps are left, and the
@@ -1033,6 +1081,32 @@ function addTriggerRow() {
   t.focus();
 }
 
+// Adds a new empty custom section just above the add buttons, with a colour not yet in use
+function addSection(btn) {
+  const kind = btn.dataset.kind;
+  const used = [...document.querySelectorAll(".cs-color")].map((s) => s.value);
+  const color = SECTION_COLORS.map(([, c]) => c).find((c) => !used.includes(c)) || SECTION_COLORS[0][1];
+  const row = btn.closest(".add-sec-row");
+  row.insertAdjacentHTML("beforebegin", customEdit({ id: newSecId(), title: "", color, kind, items: [], pairs: [] }));
+  const sec = row.previousElementSibling;
+  layoutColumns(sec.querySelector(".item-list, .trigger-list"));
+  sec.querySelector(".cs-title").focus();
+}
+
+function addCsItem(id) {
+  const list = document.querySelector(`.sec-edit[data-custom="${id}"] .cs-list`);
+  list.insertAdjacentHTML("beforeend", csItem(""));
+  layoutColumns(list);
+  list.lastElementChild.querySelector("textarea").focus();
+}
+
+function addCsPair(id) {
+  const list = document.querySelector(`.sec-edit[data-custom="${id}"] .cs-pairs`);
+  list.insertAdjacentHTML("beforeend", triggerRow());
+  layoutColumns(list);
+  list.lastElementChild.querySelector("textarea").focus();
+}
+
 // The one edit button: first press opens edit mode, second press saves.
 function toggleWhyEdit() {
   if (state.editingWhy) return saveReflection();
@@ -1046,9 +1120,19 @@ async function saveReflection() {
   const triggers = [...document.querySelectorAll("#triggerRows .trigger-row")]
     .map((row) => ({ trigger: row.querySelector(".trigger-in").value.trim(), action: row.querySelector(".action-in").value.trim() }))
     .filter((x) => x.trigger || x.action);
+  const sections = [...document.querySelectorAll(".sec-edit")].map((sec) => {
+    const kind = sec.dataset.kind;
+    const base = { id: sec.dataset.custom, title: sec.querySelector(".cs-title").value.trim() || "Untitled", color: sec.querySelector(".cs-color").value, kind };
+    if (kind === "pairs") {
+      return { ...base, pairs: [...sec.querySelectorAll(".trigger-row")]
+        .map((row) => ({ trigger: row.querySelector(".trigger-in").value.trim(), action: row.querySelector(".action-in").value.trim() }))
+        .filter((x) => x.trigger || x.action) };
+    }
+    return { ...base, items: [...sec.querySelectorAll(".cs-in")].map((t) => t.value.trim()).filter(Boolean) };
+  });
   try {
     await setDoc(doc(db, "users", state.user.uid, "profile", "reflection"),
-      { whys, dooms, triggers, updatedAt: new Date().toISOString() }, { merge: true });
+      { whys, dooms, triggers, sections, updatedAt: new Date().toISOString() }, { merge: true });
     state.editingWhy = false;
     toast("Saved.");
     render();
@@ -1337,6 +1421,14 @@ $("#view").addEventListener("click", (e) => {
       return addTriggerRow();
     case "remove-row":
       return t.closest(".item, .trigger-row")?.remove();
+    case "add-section":
+      return addSection(t);
+    case "remove-section":
+      return t.closest(".sec-edit")?.remove();
+    case "add-cs-item":
+      return addCsItem(t.dataset.id);
+    case "add-cs-pair":
+      return addCsPair(t.dataset.id);
     case "open-list":
       return openList(t.dataset.list);
     case "edit":
@@ -1414,6 +1506,13 @@ $("#view").addEventListener("pointerover", (e) => {
   info.replaceChildren(b, document.createTextNode(` · ${n} day${n > 1 ? "s" : ""}`));
 });
 
+// Remember which My Why section is open in view mode, so it stays open when the screen is redrawn
+$("#view").addEventListener("toggle", (e) => {
+  const d = e.target;
+  if (!d.matches?.("details.sec-acc") || state.editingWhy) return;
+  if (d.open) state.whyOpen = d.dataset.sec;
+  else if (state.whyOpen === d.dataset.sec) state.whyOpen = null;
+}, true);
 $("#view").addEventListener("input", (e) => {
   if (e.target.tagName !== "TEXTAREA") return;
   fit(e.target);

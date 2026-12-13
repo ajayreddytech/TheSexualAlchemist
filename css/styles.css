@@ -632,7 +632,7 @@ input:focus, textarea:focus, .input:focus, .field:focus {
   /* My Why triggers: one under the other, trigger then action */
   .trigger-head { display: none; }
   .trigger-row, .trigger-row.tv-row { grid-template-columns: 1fr; gap: 6px; }
-  .trigger-row .arrow { display: grid; justify-self: start; margin-left: 10px; padding-top: 0; transform: rotate(90deg); }
+  .trigger-row .arrow { display: grid; justify-self: center; margin: 0; padding-top: 0; transform: rotate(90deg); }
 }
 
 /* ---------- Top Root Causes: text on the left, count on the right, on every screen ---------- */
@@ -792,3 +792,42 @@ input:focus, textarea:focus, .input:focus, .field:focus {
 /* ---------- trigger and action boxes: right border in the same colour as the left ---------- */
 .sec-trig .tv-row .tv:first-child, .sec-trig .trigger-in { border-right: 4px solid var(--r); }
 .sec-trig .tv-row .tv:last-child, .sec-trig .action-in { border-right: 4px solid var(--g); }
+
+
+/* ---------- My Why, My Triggers and Actions, My Doomed Life: dropdown sections (view mode) ---------- */
+.sec-acc { display: block; }
+.sec-acc > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; margin-bottom: 0; }
+.sec-acc > summary::-webkit-details-marker { display: none; }
+.sec-acc > summary::after { content: "▾"; margin-left: auto; color: var(--gold-soft); font-size: 1.2rem; line-height: 1; transition: transform .2s var(--ease); }
+.sec-acc[open] > summary { margin-bottom: 12px; }
+.sec-acc[open] > summary::after { transform: rotate(180deg); }
+
+/* ---------- My Why, My Triggers and Actions, My Doomed Life: coloured left border (not top) and space between them ---------- */
+.sec-why, .sec-trig, .sec-doom { margin: 0 0 28px; }
+.sec-why { border-top: 1px solid var(--line); border-left: 4px solid var(--gold); }
+.sec-trig { border-top: 1px solid var(--line); border-left: 4px solid #FF7A1A; }
+.sec-doom { border-top: 1px solid var(--line); border-left: 4px solid var(--bad); }
+
+
+/* ---------- My Triggers & Actions (view): a label above each red trigger and each green action ---------- */
+.tv-tag { display: block; font-size: .66rem; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; margin-bottom: 6px; }
+.tv-tag.t { color: var(--r); }
+.tv-tag.a { color: var(--g); }
+
+/* ---------- dropdown sections: coloured left border when closed, coloured top border when open ---------- */
+.sec-why[open] { border-left: 1px solid var(--line); border-top: 4px solid var(--gold); }
+.sec-trig[open] { border-left: 1px solid var(--line); border-top: 4px solid #FF7A1A; }
+.sec-doom[open] { border-left: 1px solid var(--line); border-top: 4px solid var(--bad); }
+
+/* ---------- custom sections: their own colour, left border when closed and top border when open ---------- */
+.sec-custom { --c: #d9b25f; margin: 0 0 28px; border-top: 1px solid var(--line); border-left: 4px solid var(--c); }
+.sec-custom[open] { border-left: 1px solid var(--line); border-top: 4px solid var(--c); }
+.sec-custom h3 { color: var(--c); }
+.sec-custom .sec-icon { background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+.sec-custom .item-view { background: var(--bg); border: 1px solid var(--line); border-left: 4px solid var(--c); line-height: 1.55; }
+.sec-custom .cs-in { border-left: 4px solid var(--c); }
+.cs-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.cs-title { flex: 1 1 200px; }
+.cs-color { flex: 0 0 auto; width: auto; }
+.add-sec-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 28px; }
+@media (max-width: 600px) { .add-sec-row { grid-template-columns: 1fr; } }
