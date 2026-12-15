@@ -811,6 +811,10 @@ input:focus, textarea:focus, .input:focus, .field:focus {
 
 /* ---------- My Triggers & Actions (view): a label above each red trigger and each green action ---------- */
 .tv-tag { display: block; font-size: .66rem; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; margin-bottom: 6px; }
+/* Round number badges for the My Triggers & Actions rows */
+.num-badge { display: inline-grid; place-items: center; width: 1.7em; height: 1.7em; margin-left: 4px; border-radius: 50%; border: 1.5px solid currentColor; font-size: .8rem; font-weight: 800; letter-spacing: 0; text-transform: none; line-height: 1; vertical-align: middle; }
+.trigger-row.numbered { position: relative; }
+.trigger-row.numbered > .num-badge { position: absolute; top: -11px; left: -11px; margin: 0; background: var(--elevated); color: var(--accent, #ff7a1a); z-index: 1; }
 .tv-tag.t { color: var(--r); }
 .tv-tag.a { color: var(--g); }
 

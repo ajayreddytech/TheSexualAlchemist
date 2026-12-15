@@ -943,9 +943,9 @@ function itemBlock(kind, text = "") {
 }
 
 // A trigger row (edit mode): the trigger, an arrow, and what you will do about it. No labels: the headers say it.
-function triggerRow(trigger = "", action = "") {
+function triggerRow(trigger = "", action = "", num = 0) {
   return `
-    <div class="trigger-row">
+    <div class="trigger-row${num ? " numbered" : ""}">${num ? `<span class="num-badge row-num">${num}</span>` : ""}
       <textarea class="field trigger-in" rows="1" placeholder="Trigger">${esc(trigger)}</textarea>
       <div class="arrow" aria-hidden="true">${ICON.arrow}</div>
       <textarea class="field action-in" rows="1" placeholder="Action">${esc(action)}</textarea>
@@ -1009,9 +1009,9 @@ function viewWhy() {
     : none;
   const listEdit = (list, kind) => `<div id="${kind}List" class="item-list">${(list.length ? list : [""]).map((t) => itemBlock(kind, t)).join("")}</div>`;
   const trigView = triggers.length
-    ? `<div class="trigger-list">${triggers.map((x) => `<div class="trigger-row tv-row"><div class="tv"><span class="tv-tag t">Trigger</span>${esc(x.trigger)}</div><div class="arrow" aria-hidden="true">${ICON.arrow}</div><div class="tv"><span class="tv-tag a">Action</span>${esc(x.action)}</div></div>`).join("")}</div>`
+    ? `<div class="trigger-list">${triggers.map((x, i) => `<div class="trigger-row tv-row"><div class="tv"><span class="tv-tag t">Trigger <span class="num-badge">${i + 1}</span></span>${esc(x.trigger)}</div><div class="arrow" aria-hidden="true">${ICON.arrow}</div><div class="tv"><span class="tv-tag a">Action <span class="num-badge">${i + 1}</span></span>${esc(x.action)}</div></div>`).join("")}</div>`
     : none;
-  const trigEdit = `<div id="triggerRows" class="trigger-list">${(triggers.length ? triggers : [{ trigger: "", action: "" }]).map((x) => triggerRow(x.trigger, x.action)).join("")}</div>`;
+  const trigEdit = `<div id="triggerRows" class="trigger-list">${(triggers.length ? triggers : [{ trigger: "", action: "" }]).map((x, i) => triggerRow(x.trigger, x.action, i + 1)).join("")}</div>`;
 
   return `
     <div class="why-top">
@@ -1090,9 +1090,17 @@ function addItem(kind) {
   t.focus();
 }
 
+// Renumbers the badges of My Triggers & Actions rows (custom sections have no badges).
+function renumberTriggerRows() {
+  document.querySelectorAll("#triggerRows .trigger-row").forEach((row, i) => {
+    const b = row.querySelector(".row-num");
+    if (b) b.textContent = i + 1;
+  });
+}
+
 function addTriggerRow() {
   const list = $("#triggerRows");
-  list.insertAdjacentHTML("beforeend", triggerRow());
+  list.insertAdjacentHTML("beforeend", triggerRow("", "", list.querySelectorAll(".trigger-row").length + 1));
   const t = list.lastElementChild.querySelector("textarea");
   layoutColumns(list);
   t.focus();
@@ -1438,6 +1446,21 @@ const ACTIONS_BY_TRIGGER = {
   "Leftover Triggering Foods.": "Do not keep triggering foods in my phone, fridge, or anywhere else. Cook only what I need for the day, finish everything the night before, or throw it away.",
 };
 
+// The Doom life items to add (only the ones not already listed are added).
+const DOOM_ITEMS = [
+  "I wasted so much time and energy for 15 years.",
+  "I lost my career.",
+  "It gave me brain fog, anxiety, low self-esteem, and demoralized me to rock bottom.",
+  "I lost my creativity.",
+  "I lost my vibrant and energetic teenhood and tweenhood.",
+  "It contributed to my mental instability.",
+  "I deprived myself of the nourishment I deserved.",
+  "It destroyed all my personal and social relationships and made me so isolated and introverted as hell.",
+  "It hijacked my mind, and I constantly think about it every day, most of the time.",
+  "It destroyed my health, taking away my vital pran shakti each and every single day for 15 years.",
+  "It gave me a stagnant career and a despondent life.",
+];
+
 $("#tabbar").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-tab]");
   if (!b) return;
@@ -1493,7 +1516,8 @@ $("#view").addEventListener("click", (e) => {
     case "add-trigger":
       return addTriggerRow();
     case "remove-row":
-      return t.closest(".item, .trigger-row")?.remove();
+      t.closest(".item, .trigger-row")?.remove();
+      return renumberTriggerRows();
     case "add-section":
       return addSection(t);
     case "remove-section":
