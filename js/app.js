@@ -235,12 +235,28 @@ function causePicker() {
     </select>`;
 }
 
+// Adds a root cause to My Triggers & Actions when it is not listed yet (blank action to fill in later).
+async function addNewRootCauseTrigger(text, time) {
+  if (!state.user || !text || HIDDEN_CAUSES.has(text)) return;
+  const got = GROUP_OF.get(text.toLowerCase()) || bucketOf(text);
+  const label = got === SLEEP_CAUSE ? sleepLabel(time) : got;
+  const current = triggersOf(state.reflection || {});
+  if (current.some((x) => x.trigger.trim().toLowerCase() === label.toLowerCase())) return;
+  try {
+    await setDoc(doc(db, "users", state.user.uid, "profile", "reflection"),
+      { triggers: [...current, { trigger: label, action: "" }], updatedAt: new Date().toISOString() }, { merge: true });
+  } catch (err) {
+    toast("Could not add the new root cause to triggers: " + friendly(err));
+  }
+}
+
 function finishBad() {
   const pending = $("#whyInput")?.value.trim();
   if (pending) flow.chain.push({ q: flow.chain.length ? WHY_NEXT : WHY_FIRST, a: pending });
   const last = flow.chain[flow.chain.length - 1];
   if (!last) return;
   writeDay(flow.date, { result: "bad", approxTime: flow.time, chain: flow.chain, rootCause: last.a });
+  addNewRootCauseTrigger(last.a, flow.time);
   closeModal();
   state.editingToday = false;
   toast("Logged with its root cause. Awareness is the first alchemy. 🔥");
@@ -400,32 +416,33 @@ const HIDDEN_CAUSES = new Set(["Relapse, no trigger noted", "Unclear note", "Hea
 // Very similar causes that are shown as one line (in Top root causes and in the reason picker).
 // The count is the number of bad days that had any of them.
 const CAUSE_GROUPS = [
-  { label: "Triggering movies / shows / soft porn / triggering people online", members: ["Triggering movies or shows", "Sexual content (soft porn, nudes, erotic dream)"] },
-  { label: "Intrusive thoughts / compulsive urges", members: ["Intrusive thoughts (past love)", "Compulsive urge"] },
+  { label: "Triggering Movies / Shows / Soft Porn", members: ["Triggering movies or shows", "Sexual content (soft porn, nudes, erotic dream)"] },
+  { label: "Intrusive Thoughts / Compulsive Urges", members: ["Intrusive thoughts (past love)", "Compulsive urge"] },
 ];
 const GROUP_OF = new Map(CAUSE_GROUPS.flatMap((g) => g.members.map((m) => [m.toLowerCase(), g.label])));
 // A cause that is no longer shown: each time it is logged, it counts toward these causes instead.
 const EXTRA_COUNTS = [
-  { match: /slept in the noon/i, labels: ["Noon nap", "Sleep disruption (can't sleep, woke early)"] },
+  { match: /slept in the noon/i, labels: ["Noon Naps", "Sleep disruption (can't sleep, woke early)"] },
 ];
 
 // Ranks causes across the given bad days, most days first.
 // Buckets for reasons written in free text. Checked in this order; the first match wins.
 // A reason that matches none of them stays as it was written.
 const BUCKET_RULES = [
-  [/nsfw browsing/i, "Casual NSFW browsing"],
-  [/sexual|movie|shows?\b|nsfw|porn|nude|erotic/i, "Triggering movies / shows / soft porn / triggering people online"],
-  [/triggering person|person/i, "Triggering person (in person / online)"],
-  [/divert/i, "Didn't divert at first thought"],
-  [/urge|intrusive|thought/i, "Intrusive thoughts / compulsive urges"],
-  [/last night|previous night|carry ?over|from past days?/i, "Carry over from past days"],
+  [/nsfw browsing/i, "Casual NSFW Browsing"],
+  [/leftover|food/i, "Leftover Triggering Foods"],
+  [/sexual|movie|shows?\b|nsfw|porn|nude|erotic/i, "Triggering Movies / Shows / Soft Porn"],
+  [/triggering person|person/i, "Triggering People (In Person / Online)"],
+  [/divert/i, "Didn't Divert At First Thought"],
+  [/urge|intrusive|thought/i, "Intrusive Thoughts / Compulsive Urges"],
+  [/last night|previous night|carry ?over|from past days?/i, "Carry Over From Past Days"],
   [/sleep|woke|asleep/i, "Sleep disruption (can't sleep, woke early)"],
-  [/\bnap\b/i, "Noon nap"],
-  [/late-night|screen|laptop/i, "Late-night screens (laptop, blue light)"],
-  [/phone|scroll|web/i, "Phone / web scrolling"],
-  [/idle|lying|lazy|laziness|lazily|\bbed\b/i, "Idle time / lying on bed"],
-  [/mood|dysphoria|frustrat/i, "Low mood (dysphoria, frustration)"],
-  [/practice|mantra|japa/i, "Skipped practice (mantra, japa, simulations)"],
+  [/\bnaps?\b/i, "Noon Naps"],
+  [/late-night|screen|laptop/i, "Late-Night Screens (Blue Light From Gadgets)"],
+  [/phone|scroll|web/i, "Phone / Web / Social Media Scrolling"],
+  [/idle|lying|lazy|laziness|lazily|\bbed\b/i, "Idle Time / Lying On Bed"],
+  [/mood|dysphoria|frustrat/i, "Low Mood (Dysphoria, Frustration)"],
+  [/practice|mantra|japa/i, "Skipped Winddown Routine / Practices"],
 ];
 const bucketOf = (t) => (BUCKET_RULES.find(([re]) => re.test(t)) || [null, t])[1];
 
@@ -434,8 +451,8 @@ const SLEEP_CAUSE = "Sleep disruption (can't sleep, woke early)";
 const sleepLabel = (t) => {
   const b = bucket(t);
   return b === "Morning" || b === "Afternoon" || b === "Evening"
-    ? "Slept again after waking up in the morning"
-    : "Couldn't sleep even after hitting the bed for so long";
+    ? "Slept Again After Waking Up In The Morning"
+    : "Couldn't Sleep Even After Hitting The Bed For So Long";
 };
 
 // Words that do not say what a cause is about. Used to find causes that are worded alike.
@@ -1364,6 +1381,62 @@ $("#signOutBtn").addEventListener("click", () => {
   setMenu(false);
   signOut(auth);
 });
+
+// The top root causes, added as triggers (actions left blank to fill in). Add new root causes here too.
+const ROOT_CAUSE_TRIGGERS = [
+  "Couldn't Sleep Even After Hitting The Bed For So Long",
+  "Triggering Movies / Shows / Soft Porn",
+  "Idle Time / Lying On Bed",
+  "Noon Naps",
+  "Intrusive Thoughts / Compulsive Urges",
+  "Phone / Web / Social Media Scrolling",
+  "Low Mood (Dysphoria, Frustration)",
+  "Slept Again After Waking Up In The Morning",
+  "Late-Night Screens (Blue Light From Gadgets)",
+  "Didn't Divert At First Thought",
+  "Triggering People (In Person / Online)",
+  "Skipped Winddown Routine / Practices",
+  "Casual NSFW Browsing",
+  "Carry Over From Past Days",
+  "Leftover Triggering Foods",
+  "Constantly Thinking About It, Even When I Get A Little Free Time.",
+  "Keeping My Phone Near My Bed",
+  "Thinking Once Is Okay, But It Becomes A Domino Effect.",
+  "Staring At Attractive People On Transit Or At Work.",
+  "Erotic Recommendations On Prime Video / YouTube / Social Media.",
+  "Wantedly Watching Hot Hero Movies And Staring At Them Throughout The Film.",
+  "Lazy Days, When I Don't Feel Like Doing Anything And I'm At Home.",
+  "His Hallucinations",
+  "Cautious With Evening Phone Calls, Blue Light Could Delay My Sleep.",
+];
+
+// Actions for each trigger and root cause, from the user's list. Only blank actions are filled; missing triggers are added.
+const normTrigger = (s) => (s || "").trim().toLowerCase().replace(/[\s.]+$/, "").replace(/^triggering person /, "triggering people ");
+const ACTIONS_BY_TRIGGER = {
+  "Constantly Thinking About It, Even When I Get A Little Free Time.": "Immediately start chanting the Hare Krishna Maha Mantra with full concentration, and ask the Lord for help. Keep chanting.",
+  "Keeping My Phone Near My Bed.": "Keep my phone and all gadgets far away from my bed while I sleep.",
+  "Thinking Once Is Okay, But It Becomes A Domino Effect.": "Remember that this thought is an illusion. Immediately start chanting Hare Krishna with full concentration, or work on something I enjoy and get fully immersed in it.",
+  "Staring At Attractive People On Transit Or At Work.": "Immediately cover up with my hoodie or cap, move to a place where I cannot see them, and start chanting Hare Krishna with full concentration.",
+  "Erotic Recommendations On Prime Video / YouTube / Social Media.": "Install the Block P app on all my gadgets. Block, report, or mark as \"not interested\" any content that appears or makes me uncomfortable. Stay away from Prime Video for some time.",
+  "Wantedly Watching Hot Hero Movies And Staring At Them Throughout The Film.": "Stay away from hot hero movies and hot people, online or in person, for my own benefit. Instead, read a good book I am interested in and finish it, or learn a skill online and get good at it.",
+  "Lazy Days, When I Don't Feel Like Doing Anything And I'm At Home.": "Try Focusmate sessions and start working, or repair my laptop, or go to a library or outside to work on things.",
+  "His Hallucinations": "Immediately start chanting the Hare Krishna Maha Mantra with full concentration. Depend on the Lord, ask for His mercy, and close that loop once and for all.",
+  "Cautious With Evening Phone Calls, Blue Light Could Delay My Sleep.": "I can still spend quality time with my family, but I should not look directly at the screen. Keep the phone at low brightness and far away, or place it upside down so the blue light does not reach me.",
+  "Couldn't Sleep Even After Hitting The Bed For So Long.": "Keep a proper sleep cycle by sleeping and waking at the right times, with no naps during the day, not even dozing.",
+  "Triggering Movies / Shows / Soft Porn.": "Stay away from this content for some time, because I am in a vulnerable situation. Instead, read a good book or learn a skill.",
+  "Idle Time / Lying On Bed.": "Keep the blankets out of the bed, stored in a corner. Put the sheets on only at night, at sleep time.",
+  "Noon Naps.": "Avoid naps. If I feel tired, wash my face with cold water, take a short walk, put on energetic music and dance, or do quick jumps or a quick HIIT workout. Take the sheets off the bed during the day.",
+  "Intrusive Thoughts / Compulsive Urges.": "Do not act on these urges. Take a long pause, chant the Hare Krishna Maha Mantra, and call on the Lord for help. Then work on something I enjoy and get immersed in. The urge will subside, so I need to practice this.",
+  "Phone / Web / Social Media Scrolling.": "Keep all social media apps deleted from my phone, and keep YouTube blocked. Stop using Instagram for some time, or use it only very rarely. Be very cautious on my laptop too, and avoid such content.",
+  "Low Mood (Dysphoria, Frustration).": "Take a simple walk, listen to energetic music, talk to someone online, do a Focusmate session, or get my dopamine in a healthy way.",
+  "Slept Again After Waking Up In The Morning.": "Do not go back to sleep, because it will leave me unable to sleep at all. Take a shower within a couple of hours of waking up to refresh my body and mind.",
+  "Late-Night Screens (Blue Light From Gadgets).": "Start my wind-down routine at 8 p.m. sharp. Put all gadgets far away, and do not use any gadgets after that. Then sleep deeply in bed.",
+  "Didn't Divert At First Thought.": "Divert at the first thought. Chant the Hare Krishna Maha Mantra, or work on something I really enjoy that brings me into a state of flow.",
+  "Triggering People (In Person / Online).": "Online, block or report them, say I'm not interested, or say I'm uncomfortable. In person, lower my head, move far away without looking in their direction, and immediately start chanting Hare Krishna with full concentration, calling out to the Lord for help.",
+  "Skipped Winddown Routine / Practices.": "Never skip my wind-down routine. Start it at 8 p.m. sharp every day, then follow proper sleep practices.",
+  "Casual NSFW Browsing.": "Keep phones and gadgets away from the bed. Instead of browsing, listen to spiritual lectures, such as Chaganti or Prabhupada, or go on online yatras. If I want to browse, look only at things I truly enjoy, or play music.",
+  "Leftover Triggering Foods.": "Do not keep triggering foods in my phone, fridge, or anywhere else. Cook only what I need for the day, finish everything the night before, or throw it away.",
+};
 
 $("#tabbar").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-tab]");
